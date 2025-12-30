@@ -4,17 +4,37 @@ const userModel = require('./models/user');
 const postModel = require('./models/post');
 const cookieParser = require('cookie-parser');
 const path = require('path');
+const multer = require('multer');
 const bcrypt = require('bcrypt');
-const jwt = require('jsonwebtoken')
+const jwt = require('jsonwebtoken');
+const crypto = require('crypto');
 
 app.set("view engine", "ejs");
 app.use(express.json());
 app.use(express.urlencoded({extended:true}));
 app.use(cookieParser());
 
+const storage = multer.diskStorage({
+  destination: function (req, file, cb) {
+    cb(null, './public/images/uploads/')
+  },
+  filename: function (req, file, cb) {
+    crypto.randomBytes(12, (err, raw) => {
+        if (err) return cb(err)
+    const fn = raw.toString("hex") + path.extname(file.originalname);
+    cb(null, fn);
+    })
+  }
+})
+
+const upload = multer({ storage: storage })
 
 app.get('/',(req,res)=>{
     res.render("index");
+});
+
+app.get('/test',(req,res)=>{
+    res.render("test");
 });
 
 app.get('/login',(req,res)=>{
@@ -25,6 +45,10 @@ app.get('/profile', isloggedin, async(req,res)=>{
     let user =  await userModel.findOne({email: req.user.email});
     let posts = await postModel.find({user: user._id}).populate('user');
     res.render("profile", {user, posts});
+});
+
+app.post('/upload', upload.single('image'), (req, res) => {
+    console.log(req.file);
 });
 
 app.post('/post', isloggedin, async(req,res)=>{
